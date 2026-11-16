@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { collection, getDocs, query, orderBy } from "firebase/firestore/lite";
 import { db } from "../firebase";
 import ProductGrid from "./ProductGrid";
@@ -194,10 +194,22 @@ export default function CasesPage() {
     if (page > totalPages) setPage(totalPages);
   }, [page, totalPages, status]);
 
+  // When the page/filters change, bring the product toolbar (not the hero)
+  // into view. Skipped on first mount so initial load / back-navigation keep
+  // their normal scroll position.
+  const didMountRef = useRef(false);
   useEffect(() => {
+    if (!didMountRef.current) {
+      didMountRef.current = true;
+      return;
+    }
+    const shop = document.getElementById("shop");
+    if (!shop) return;
     const isMobile = window.innerWidth < 768;
+    const headerH = document.querySelector(".sh-header")?.offsetHeight || 0;
+    const top = shop.getBoundingClientRect().top + window.scrollY - headerH - 8;
     window.scrollTo({
-      top: 0,
+      top: Math.max(0, top),
       left: 0,
       behavior: isMobile ? "auto" : "smooth",
     });

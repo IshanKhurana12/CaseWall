@@ -237,6 +237,20 @@ export default function ProductPage() {
       ? [product.imageUrl]
       : [];
 
+  // Optional video: `videoUrl` on the variant (if set) or on the product.
+  // It's slotted in as the 2nd gallery item so the first photo stays the
+  // fast-loading main image. No videoUrl -> gallery is images only.
+  const rawVideo = selectedVariant?.videoUrl || product.videoUrl;
+  const videoUrl = typeof rawVideo === "string" && rawVideo.trim() ? rawVideo.trim() : null;
+  const media = images.map((src) => ({ type: "image", src }));
+  if (videoUrl) media.splice(Math.min(1, media.length), 0, { type: "video", src: videoUrl });
+  const activeMediaIndex = activeIndex < media.length ? activeIndex : 0;
+  const activeMedia = media[activeMediaIndex];
+  // Cloudinary can render a still frame of a video as a .jpg poster.
+  const videoPoster = videoUrl?.includes("res.cloudinary.com") && videoUrl.includes("/video/upload/")
+    ? videoUrl.replace(/\.[a-z0-9]+(\?.*)?$/i, ".jpg")
+    : images[0];
+
   const jewelleryTypes =
     product.isJewellery && Array.isArray(product.jewelleryTypes)
       ? product.jewelleryTypes
@@ -278,9 +292,22 @@ export default function ProductPage() {
         <div className="pp-grid">
           <div className="pp-gallery">
             <div className="pp-main-image">
-              {images.length > 0 ? (
+              {activeMedia?.type === "video" ? (
+                <video
+                  key={activeMedia.src}
+                  src={activeMedia.src}
+                  poster={videoPoster}
+                  autoPlay
+                  muted
+                  loop
+                  playsInline
+                  controls
+                  preload="metadata"
+                  aria-label={`${product.name} video`}
+                />
+              ) : activeMedia ? (
                 <img
-                  {...responsiveImg(images[activeIndex], "(max-width: 760px) 100vw, 540px")}
+                  {...responsiveImg(activeMedia.src, "(max-width: 760px) 100vw, 540px")}
                   alt={
                     selectedVariant?.model
                       ? `${product.name} – ${canonicalModelName(selectedVariant.model)} case`
@@ -295,16 +322,29 @@ export default function ProductPage() {
               )}
               {outOfStock && <span className="badge-out">Sold out</span>}
             </div>
-            {images.length > 1 && (
+            {media.length > 1 && (
               <div className="pp-thumbs">
-                {images.map((src, i) => (
+                {media.map((item, i) => (
                   <button
                     key={i}
-                    className={"pp-thumb" + (i === activeIndex ? " pp-thumb-active" : "")}
+                    className={
+                      "pp-thumb" +
+                      (item.type === "video" ? " pp-thumb-video" : "") +
+                      (i === activeMediaIndex ? " pp-thumb-active" : "")
+                    }
                     onClick={() => setActiveIndex(i)}
-                    aria-label={`Show photo ${i + 1}`}
+                    aria-label={item.type === "video" ? "Play video" : `Show photo ${i + 1}`}
                   >
-                    <img {...responsiveImg(src, "80px", 320)} alt="" loading="lazy" decoding="async" />
+                    {item.type === "video" ? (
+                      <>
+                        {videoPoster && (
+                          <img {...responsiveImg(videoPoster, "80px", 320)} alt="" loading="lazy" decoding="async" />
+                        )}
+                        <span className="pp-thumb-play" aria-hidden="true">▶</span>
+                      </>
+                    ) : (
+                      <img {...responsiveImg(item.src, "80px", 320)} alt="" loading="lazy" decoding="async" />
+                    )}
                   </button>
                 ))}
               </div>
