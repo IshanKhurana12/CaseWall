@@ -3,7 +3,7 @@ import OfferCarousel from "./OfferCarousel";
 import { CashIcon, ReturnIcon, ShieldIcon, TruckIcon } from "./Icons";
 import { responsiveImg } from "../lib/images";
 import "../heroBento.css";
-
+import { SHIPPING_FREE_THRESHOLD_RUPEES } from "../config";
 const WHATSAPP_COMMUNITY_URL = "https://chat.whatsapp.com/Gqk3LnfSjT9KKViKH1GgUQ";
 
 const TRUST = [
@@ -94,7 +94,7 @@ export default function HeroBento({
         ) : (
           <div className="bento-offer-fallback">
             <span className="bento-kicker">Free shipping</span>
-            <p className="bento-offer-big">On every order over ₹500</p>
+            <p className="bento-offer-big">On every order over ₹400</p>
           </div>
         )}
       </div>
@@ -135,7 +135,7 @@ export default function HeroBento({
         </span>
         <span className="bento-ship-kicker">Free shipping</span>
         <span className="bento-ship-num">
-          <small>above</small> ₹500
+          <small>above</small> {SHIPPING_FREE_THRESHOLD_RUPEES} 
         </span>
         <span className="bento-ship-label">Delivered free across India</span>
       </div>
