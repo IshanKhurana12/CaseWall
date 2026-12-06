@@ -125,6 +125,13 @@ How it fits together:
 - `api/create-order.js` stamps `uid` on orders placed while signed in and can save a
   new address to the account.
 
+CW Points are explained at `/loyalty` and shown in the signed-in customer profile/cart.
+Each eligible order earns 200 CW Points only after its order status is `delivered`.
+The server reconciles delivered orders into an idempotent points ledger when a signed-in
+customer opens their CW Points page, profile, cart, or a delivered order page. Every 1,000
+CW Points can be redeemed for ₹100 in the cart; unused points remain in the balance.
+Redemptions are reserved during checkout and returned if an order is cancelled.
+
 ## 4c. Google Merchant Center product feed
 
 Every build writes `https://casewall.in/merchant-feed.xml` (all products with price,

@@ -1,4 +1,5 @@
 import { getAdminDb } from "./_lib/firebaseAdmin.js";
+import { refundCancelledOrderPoints } from "./_lib/loyalty.js";
 
 // This endpoint scans for orders in "reserved" state whose reservedUntil
 // timestamp has passed, cancels them, and releases the held reservedStock
@@ -49,6 +50,7 @@ export default async function handler(req, res) {
           tx.update(orderRef, { status: "cancelled", cancelledAt: new Date().toISOString(), cancelledReason: "reservation_expired" });
           processed += 1;
         })
+          .then(() => refundCancelledOrderPoints(db, orderDoc.id))
       );
     });
 

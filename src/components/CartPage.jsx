@@ -1,6 +1,7 @@
 import React from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useCart } from "../context/CartContext";
+import { useAuth } from "../context/AuthContext";
 import { doc, getDoc, collection } from "firebase/firestore/lite";
 import { db } from "../firebase";
 import { STORE_NAME, SHIPPING_RATE_RUPEES, SHIPPING_FREE_THRESHOLD_RUPEES } from "../config";
@@ -11,7 +12,9 @@ import OfferPopup from "./OfferPopup";
 import useSeo from "../hooks/useSeo";
 import { responsiveImg } from "../lib/images";
 import { LockIcon, TruckIcon } from "./Icons";
+import SignInButton from "./SignInButton";
 import "../siteChrome.css";
+import { getLoyaltyDiscountRupees, getRedeemablePoints } from "../../shared/loyalty.js";
 
 function formatPrice(value, currency = "INR") {
   if (value === undefined || value === null || value === "") return "—";
@@ -28,13 +31,27 @@ function formatPrice(value, currency = "INR") {
 
 export default function CartPage() {
   useSeo({ title: "Your Cart | CASEWALL", path: "/cart", noindex: true });
-  const { items, updateQty, removeItem, subtotal, couponCode, couponDiscount, setCouponCode, clearCoupon } = useCart();
+  const {
+    items,
+    updateQty,
+    removeItem,
+    subtotal,
+    couponCode,
+    couponDiscount,
+    setCouponCode,
+    clearCoupon,
+    loyaltyPointsToRedeem,
+    setLoyaltyRedemption,
+  } = useCart();
+  const { user, ready, authFetch } = useAuth();
   const navigate = useNavigate();
   const [modalMsg, setModalMsg] = React.useState("");
   const [couponInput, setCouponInput] = React.useState(couponCode || "");
   const [couponError, setCouponError] = React.useState("");
   const [couponLoading, setCouponLoading] = React.useState(false);
   const [couponSuccess, setCouponSuccess] = React.useState("");
+  const [loyalty, setLoyalty] = React.useState(null);
+  const [loyaltyError, setLoyaltyError] = React.useState("");
   const itemsRef = React.useRef(items);
   itemsRef.current = items;
   // Shipping uses site-wide configurable constants
@@ -43,6 +60,33 @@ export default function CartPage() {
   // on the total after the coupon.
   const shippingRupees = discountedSubtotal >= SHIPPING_FREE_THRESHOLD_RUPEES ? 0 : SHIPPING_RATE_RUPEES;
   const totalRupees = discountedSubtotal + shippingRupees;
+  const maxRedeemablePoints = getRedeemablePoints(loyalty?.pointsBalance || 0, totalRupees);
+  const pointsApplied = user ? Math.min(loyaltyPointsToRedeem, maxRedeemablePoints) : 0;
+  const loyaltyDiscount = getLoyaltyDiscountRupees(pointsApplied);
+  const totalAfterLoyalty = Math.max(0, totalRupees - loyaltyDiscount);
+
+  React.useEffect(() => {
+    if (!ready) return undefined;
+    if (!user) {
+      setLoyalty(null);
+      setLoyaltyError("");
+      setLoyaltyRedemption(0);
+      return undefined;
+    }
+    let cancelled = false;
+    authFetch("/api/account?view=loyalty")
+      .then(({ loyalty: result }) => !cancelled && setLoyalty(result))
+      .catch((err) => !cancelled && setLoyaltyError(err.message));
+    return () => {
+      cancelled = true;
+    };
+  }, [ready, user, authFetch, setLoyaltyRedemption]);
+
+  React.useEffect(() => {
+    if (loyalty && loyaltyPointsToRedeem > maxRedeemablePoints) {
+      setLoyaltyRedemption(maxRedeemablePoints);
+    }
+  }, [loyalty, loyaltyPointsToRedeem, maxRedeemablePoints, setLoyaltyRedemption]);
 
   React.useEffect(() => {
     setCouponInput(couponCode || "");
@@ -260,9 +304,57 @@ export default function CartPage() {
                   )}
                 </span>
               </div>
+              <div className="cart-loyalty-box">
+                <strong>CW Points</strong>
+                {ready && !user ? (
+                  <div className="cart-loyalty-signin">
+                    <p className="muted">
+                      Sign in to earn <strong>200 CW Points per order</strong>. They’re added after delivery
+                      and saved to your account, so sign in with the Google account you want to keep them in.
+                    </p>
+                    <SignInButton label="Sign in to earn CW Points" />
+                  </div>
+                ) : loyaltyError ? (
+                  <p className="checkout-error">{loyaltyError}</p>
+                ) : !user ? (
+                  <p className="muted">Checking your account…</p>
+                ) : !loyalty ? (
+                  <p className="muted">Checking your available points…</p>
+                ) : (
+                  <>
+                    <p className="muted">
+                      {loyalty.pointsBalance.toLocaleString("en-IN")} CW Points · {formatPrice(loyalty.creditRupees)} available
+                    </p>
+                    <label className="coupon-label" htmlFor="loyalty-points">CW Points to use</label>
+                    <select
+                      id="loyalty-points"
+                      className="coupon-input"
+                      value={pointsApplied}
+                      onChange={(e) => setLoyaltyRedemption(e.target.value)}
+                    >
+                      <option value="0">Save my points</option>
+                      {Array.from({ length: Math.floor(maxRedeemablePoints / 1000) }, (_, index) => (index + 1) * 1000).map((points) => (
+                        <option key={points} value={points}>
+                          {points.toLocaleString("en-IN")} CW Points for {formatPrice((points / 1000) * 100)}
+                        </option>
+                      ))}
+                    </select>
+                    {maxRedeemablePoints === 0 && loyalty.pointsBalance >= 1000 && (
+                      <p className="muted">This order needs to total at least ₹100 to use points.</p>
+                    )}
+                    <p className="muted">1,000 CW Points = ₹100. Redeemed points are deducted when your order is placed.</p>
+                  </>
+                )}
+              </div>
+              {loyaltyDiscount > 0 && (
+                <div className="cart-summary-row" style={{ color: "var(--grip)" }}>
+                  <span>CW Points ({pointsApplied.toLocaleString("en-IN")})</span>
+                  <span className="cart-summary-total">−{formatPrice(loyaltyDiscount)}</span>
+                </div>
+              )}
               <div className="cart-summary-row cart-summary-grand">
                 <span>Total</span>
-                <span className="cart-summary-total">{formatPrice(totalRupees)}</span>
+                <span className="cart-summary-total">{formatPrice(totalAfterLoyalty)}</span>
               </div>
               <div className="coupon-box">
                 <label className="coupon-label" htmlFor="coupon-input">Coupon code</label>

@@ -1,8 +1,19 @@
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { isValidPointsRedemption } from "../../shared/loyalty.js";
 
 const CartContext = createContext(null);
 const STORAGE_KEY = "casewall_cart_v2"; // bumped: v1 items lack variantId and would be stale
 const COUPON_KEY = "casewall_coupon_v1";
+const LOYALTY_KEY = "casewall_loyalty_redemption_v1";
+
+function loadLoyaltyPoints() {
+  try {
+    const points = Number(localStorage.getItem(LOYALTY_KEY));
+    return isValidPointsRedemption(points) && points > 0 ? points : 0;
+  } catch {
+    return 0;
+  }
+}
 
 function loadCart() {
   try {
@@ -39,6 +50,7 @@ function cartKey(productId, variantId) {
 export function CartProvider({ children }) {
   const [items, setItems] = useState(loadCart);
   const [coupon, setCoupon] = useState(loadCoupon);
+  const [loyaltyPointsToRedeem, setLoyaltyPointsToRedeem] = useState(loadLoyaltyPoints);
 
   useEffect(() => {
     try {
@@ -55,6 +67,14 @@ export function CartProvider({ children }) {
       // storage may be unavailable (private browsing etc.) — fail silently
     }
   }, [coupon]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(LOYALTY_KEY, String(loyaltyPointsToRedeem));
+    } catch {
+      // storage may be unavailable (private browsing etc.) — fail silently
+    }
+  }, [loyaltyPointsToRedeem]);
 
   // `product` = the parent product doc ({ id, name, currency, ... })
   // `variant` = the specific variant ({ id, model, color, price, stock, imageUrls, ... })
@@ -105,7 +125,13 @@ export function CartProvider({ children }) {
   function clearCart() {
     setItems([]);
     setCoupon({ code: "", discount: 0 });
+    setLoyaltyPointsToRedeem(0);
   }
+
+  const setLoyaltyRedemption = useCallback((points) => {
+    const value = Number(points);
+    setLoyaltyPointsToRedeem(isValidPointsRedemption(value) && value > 0 ? value : 0);
+  }, []);
 
   function setCouponCode(code, discount = 0) {
     setCoupon({
@@ -131,11 +157,13 @@ export function CartProvider({ children }) {
     updateQty,
     clearCart,
     clearCoupon,
+    setLoyaltyRedemption,
     setCouponCode,
     count,
     subtotal,
     couponCode: coupon.code,
     couponDiscount: coupon.discount,
+    loyaltyPointsToRedeem,
   };
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }

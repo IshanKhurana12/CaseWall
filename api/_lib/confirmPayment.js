@@ -4,6 +4,7 @@
 // sent and the shipment is booked exactly once.
 import { sendOrderConfirmationEmail } from "./mailer.js";
 import { createShiprocketOrder } from "./shiprocket.js";
+import { loyaltySummaryRefFor, loyaltyTransactionRefFor } from "./loyalty.js";
 
 const DONE_STATUSES = new Set(["paid", "shipped", "delivered"]);
 
@@ -46,6 +47,16 @@ export async function confirmPaidOrder(db, orderId, payment, confirmedVia) {
     // released its hold. Then there's no hold left to release — touching
     // reservedStock would eat into other customers' holds.
     const holdReleased = current.status === "cancelled";
+    const lateRedemptionPoints = holdReleased && current.loyaltyPointsRefunded
+      ? Number(current.loyaltyPointsRedeemed) || 0
+      : 0;
+    let lateRedemptionRefs = null;
+    if (lateRedemptionPoints > 0 && current.uid) {
+      const summaryRef = loyaltySummaryRefFor(db, current.uid);
+      const transactionRef = loyaltyTransactionRefFor(db, current.uid, orderId, "late_redeemed");
+      const [summarySnap, transactionSnap] = await Promise.all([tx.get(summaryRef), tx.get(transactionRef)]);
+      lateRedemptionRefs = { summaryRef, transactionRef, summary: summarySnap.data() || {}, alreadyRecorded: transactionSnap.exists };
+    }
 
     variantSnaps.forEach((vs, i) => {
       if (!vs.exists) return; // product/variant deleted since the order was placed
@@ -57,6 +68,21 @@ export async function confirmPaidOrder(db, orderId, payment, confirmedVia) {
       if (Object.keys(update).length) tx.update(ref, update);
     });
 
+    if (lateRedemptionRefs && !lateRedemptionRefs.alreadyRecorded) {
+      tx.set(lateRedemptionRefs.transactionRef, {
+        type: "late_redeemed",
+        points: lateRedemptionPoints,
+        orderId,
+        createdAt: new Date().toISOString(),
+      });
+      tx.set(lateRedemptionRefs.summaryRef, {
+        pointsBalance: (Number(lateRedemptionRefs.summary.pointsBalance) || 0) - lateRedemptionPoints,
+        lifetimeEarnedPoints: Number(lateRedemptionRefs.summary.lifetimeEarnedPoints) || 0,
+        lifetimeRedeemedPoints: (Number(lateRedemptionRefs.summary.lifetimeRedeemedPoints) || 0) + lateRedemptionPoints,
+        updatedAt: new Date().toISOString(),
+      }, { merge: true });
+    }
+
     tx.update(orderRef, {
       // Flag for the admin: stock may have sold out meanwhile, so check it
       // can be fulfilled (or refund from the Cashfree dashboard).
@@ -66,6 +92,7 @@ export async function confirmPaidOrder(db, orderId, payment, confirmedVia) {
       paymentGroup: payment.payment_group || null,
       paidAt: new Date().toISOString(),
       confirmedVia,
+      ...(lateRedemptionPoints > 0 ? { loyaltyPointsRefunded: false } : {}),
     });
     return current;
   });

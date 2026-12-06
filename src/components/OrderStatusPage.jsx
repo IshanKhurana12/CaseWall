@@ -37,7 +37,7 @@ function formatPrice(value) {
 export default function OrderStatusPage() {
   useSeo({ title: "Order Status | CASEWALL", noindex: true });
   const { orderId } = useParams();
-  const { user } = useAuth();
+  const { user, authFetch } = useAuth();
   const { clearCart } = useCart();
   const [searchParams, setSearchParams] = useSearchParams();
   const [order, setOrder] = useState(null);
@@ -78,6 +78,16 @@ export default function OrderStatusPage() {
       .then((data) => data.ok && clearCart())
       .catch((err) => console.error("verify-payment on return failed:", err));
   }, [verifyOnReturn, orderId, clearCart, setSearchParams]);
+
+  useEffect(() => {
+    if (order?.status !== "delivered" || !user) return;
+    const belongsToUser =
+      order.uid === user.uid ||
+      (!order.uid && order.contact?.email?.toLowerCase() === user.email?.toLowerCase());
+    if (!belongsToUser) return;
+    authFetch("/api/account?view=loyalty")
+      .catch((err) => console.error("Could not refresh delivered-order loyalty points:", err));
+  }, [order, user, authFetch]);
 
   if (state === "loading") {
     return (

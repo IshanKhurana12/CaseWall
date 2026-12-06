@@ -350,6 +350,128 @@
 .acct-id p { margin: 2px 0 0; font-size: 14px; }
 .acct-avatar { width: 52px; height: 52px; border-radius: 50%; object-fit: cover; }
 .acct-avatar-letter { display: grid; place-items: center; background: var(--ink); color: #fff; font-size: 20px; font-weight: 700; text-transform: uppercase; }
+.loyalty-balance-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 22px;
+  padding: 18px 20px;
+}
+.loyalty-eyebrow { margin: 0 0 4px; color: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.loyalty-balance { margin: 0; color: var(--ink); font-size: 20px; font-weight: 700; }
+.loyalty-balance span { display: block; margin-top: 3px; color: var(--grip); font-size: 14px; font-weight: 600; }
+.loyalty-page { max-width: 960px; padding-bottom: 8px; }
+.loyalty-intro {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  margin: 14px 0 18px;
+  padding: clamp(26px, 5vw, 48px);
+  border-radius: 20px;
+  background: linear-gradient(118deg, #101b2c 0%, #172b3b 58%, #1d493d 100%);
+  color: #fff;
+  box-shadow: 0 18px 42px rgb(15 23 42 / 14%);
+}
+.loyalty-intro::after {
+  position: absolute;
+  z-index: -1;
+  top: -110px;
+  right: -54px;
+  width: 310px;
+  height: 310px;
+  border: 1px solid rgb(255 255 255 / 13%);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(134 239 172 / 16%) 0, rgb(134 239 172 / 6%) 42%, transparent 70%);
+  content: "";
+}
+.loyalty-kicker { display: block; color: #5b7f69; font-size: 11px; font-weight: 800; letter-spacing: .14em; }
+.loyalty-intro .loyalty-kicker { color: #a7e4ba; }
+.loyalty-intro h1 { margin: 12px 0 8px; font: 700 clamp(34px, 6vw, 52px)/1.02 var(--font-display); letter-spacing: -.04em; }
+.loyalty-intro > p { max-width: 540px; margin: 0; color: #d3dee0; font-size: clamp(15px, 2.2vw, 18px); line-height: 1.55; }
+.loyalty-intro-badge { display: inline-flex; margin-top: 20px; padding: 8px 12px; border: 1px solid rgb(255 255 255 / 19%); border-radius: 999px; background: rgb(255 255 255 / 7%); color: #e7f2e9; font-size: 12px; font-weight: 600; }
+.loyalty-rules { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.loyalty-rule-card { min-width: 0; padding: 19px; border: 1px solid var(--line); border-radius: 14px; background: #fff; box-shadow: var(--shadow-sm); }
+.loyalty-rule-card-featured { border-color: #c9e6d0; background: linear-gradient(155deg, #f3fbf5, #fff 80%); }
+.loyalty-rule-number { display: block; color: #94a3b8; font-size: 11px; font-weight: 800; letter-spacing: .1em; }
+.loyalty-rule-value { display: block; margin: 14px 0 8px; color: var(--ink); font: 700 clamp(23px, 3.2vw, 32px)/1 var(--font-display); letter-spacing: -.03em; }
+.loyalty-rule-card-featured .loyalty-rule-value { color: #166534; }
+.loyalty-rule-card h2 { margin: 0 0 6px; color: var(--ink); font-size: 14px; font-weight: 700; }
+.loyalty-rule-card p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.loyalty-fine-print { margin: 12px 2px 24px; color: var(--muted); font-size: 12px; line-height: 1.55; }
+.loyalty-join { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin: 18px 0 10px; padding: 24px; }
+.loyalty-join > div { max-width: 590px; }
+.loyalty-join h2 { margin: 7px 0 6px; font: 700 22px/1.2 var(--font-display); letter-spacing: -.02em; }
+.loyalty-join p { margin: 0; color: var(--slate); font-size: 14px; line-height: 1.55; }
+.loyalty-join .loyalty-guest-note { margin-top: 8px; color: var(--muted); font-size: 12px; }
+.loyalty-join .google-signin { flex: none; }
+.loyalty-shop-link,
+.loyalty-empty a { display: inline-flex; align-items: center; gap: 6px; color: var(--ink); font-size: 14px; font-weight: 700; text-decoration: none; }
+.loyalty-shop-link:hover,
+.loyalty-empty a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.loyalty-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 28px;
+  margin: 18px 0 30px;
+  padding: clamp(24px, 4vw, 36px);
+  border: 0;
+  border-radius: 18px;
+  background: linear-gradient(118deg, #101b2c 0%, #18382f 100%);
+  color: #fff;
+  box-shadow: 0 18px 42px rgb(15 23 42 / 14%);
+}
+.loyalty-hero-copy { min-width: 0; }
+.loyalty-hero .loyalty-eyebrow { color: #a7e4ba; }
+.loyalty-points-large { margin: 10px 0 3px; color: #fff; font: 700 clamp(34px, 6vw, 52px)/1 var(--font-display); letter-spacing: -.04em; }
+.loyalty-points-large span { font-size: .48em; letter-spacing: -.01em; }
+.loyalty-credit { margin: 0 0 11px; color: #a7e4ba; font-size: 18px; font-weight: 700; }
+.loyalty-credit span { color: #d4dfd9; font-size: 13px; font-weight: 500; }
+.loyalty-order-count { max-width: 430px; margin: 0; color: #d3dee0; font-size: 13px; line-height: 1.5; }
+.loyalty-redeem-panel { display: grid; flex: 0 1 310px; gap: 8px; padding: 16px; border: 1px solid rgb(255 255 255 / 15%); border-radius: 13px; background: rgb(255 255 255 / 8%); }
+.loyalty-next-order { display: grid; gap: 8px; color: #f1f5f2; font-size: 13px; font-weight: 600; }
+.loyalty-next-order select { width: 100%; min-height: 44px; background: #fff; color: var(--ink); }
+.loyalty-hero .btn-primary { min-height: 44px; background: #d1fae5; color: #123025; }
+.loyalty-hero .btn-primary:hover:not(:disabled) { background: #a7f3d0; }
+.loyalty-shop-button { flex: none; background: #d1fae5; color: #123025; }
+.loyalty-shop-button:hover:not(:disabled) { background: #a7f3d0; }
+.loyalty-loading { display: flex; align-items: center; gap: 13px; margin: 18px 0; color: var(--slate); font-size: 14px; }
+.loyalty-loading-mark { display: grid; flex: none; width: 38px; height: 38px; place-items: center; border-radius: 11px; background: #e8f5eb; color: #166534; font-size: 12px; font-weight: 800; }
+.loyalty-history { margin: 0 0 16px; }
+.loyalty-section-heading { display: flex; align-items: end; justify-content: space-between; gap: 16px; margin-bottom: 12px; }
+.loyalty-history h2 { margin: 3px 0 0; color: var(--ink); font: 700 22px var(--font-display); letter-spacing: -.02em; }
+.loyalty-history ul { display: grid; gap: 9px; margin: 0; padding: 0; list-style: none; }
+.loyalty-history li { display: flex; align-items: center; gap: 13px; padding: 13px 16px; }
+.loyalty-history li > span:not(.loyalty-transaction-icon) { display: grid; flex: 1; gap: 4px; }
+.loyalty-history li strong { color: var(--ink); font-size: 14px; }
+.loyalty-history li small { color: var(--muted); font-size: 12px; }
+.loyalty-history li b { color: #475569; white-space: nowrap; }
+.loyalty-transaction-icon,
+.loyalty-empty-icon { display: grid; flex: none; width: 38px; height: 38px; place-items: center; border-radius: 12px; background: #f1f5f9; color: #475569; font-size: 20px; font-weight: 700; }
+.loyalty-transaction-earned { background: #e8f5eb; color: #15803d; }
+.loyalty-positive { color: #15803d !important; }
+.loyalty-empty { display: flex; align-items: center; gap: 13px; padding: 16px; }
+.loyalty-empty > div { flex: 1; }
+.loyalty-empty strong { color: var(--ink); font-size: 14px; }
+.loyalty-empty p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+@media (max-width: 680px) {
+  .loyalty-rules { grid-template-columns: 1fr; gap: 9px; }
+  .loyalty-rule-card { display: grid; grid-template-columns: 36px 1fr; column-gap: 10px; align-items: center; padding: 14px; }
+  .loyalty-rule-number { grid-row: span 2; align-self: start; padding-top: 2px; }
+  .loyalty-rule-value { grid-column: 2; margin: 0 0 5px; font-size: 24px; }
+  .loyalty-rule-card h2 { grid-column: 2; }
+  .loyalty-rule-card p { grid-column: 2; }
+  .loyalty-join { align-items: stretch; flex-direction: column; gap: 16px; padding: 20px; }
+  .loyalty-join .google-signin { align-items: stretch; }
+  .loyalty-join .google-btn { width: 100%; }
+  .loyalty-hero { align-items: stretch; flex-direction: column; gap: 20px; }
+  .loyalty-redeem-panel { flex: auto; }
+  .loyalty-shop-button { align-self: flex-start; }
+  .loyalty-empty { align-items: flex-start; flex-wrap: wrap; }
+  .loyalty-empty a { margin-left: 51px; }
+}
 .tabs { display: flex; gap: 4px; margin-bottom: 20px; border-bottom: 1px solid var(--line); }
 .tab {
   display: inline-flex;

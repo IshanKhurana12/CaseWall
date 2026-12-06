@@ -66,6 +66,9 @@ export default function Footer() {
               <Link to="/account">My account &amp; orders</Link>
             </li>
             <li>
+              <Link to="/loyalty">CW Points</Link>
+            </li>
+            <li>
               <Link to="/orderstatus">Track your order</Link>
             </li>
             <li>

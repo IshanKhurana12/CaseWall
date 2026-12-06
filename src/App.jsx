@@ -17,6 +17,7 @@ const CheckoutPage = lazy(() => import("./components/CheckoutPage"));
 const OrderStatusPage = lazy(() => import("./components/OrderStatusPage"));
 const OrderStatusLookup = lazy(() => import("./components/OrderStatusLookup"));
 const AccountPage = lazy(() => import("./components/AccountPage"));
+const LoyaltyPage = lazy(() => import("./components/LoyaltyPage"));
 const ReturnPolicy = lazy(() => import("./components/Returnpolicy"));
 const AboutPage = lazy(() => import("./components/InfoPages").then((m) => ({ default: m.AboutPage })));
 const ShippingPolicyPage = lazy(() =>
@@ -80,6 +81,7 @@ export default function App() {
           <Route path="/checkout" element={<CheckoutPage />} />
           <Route path="/orderstatus" element={<OrderStatusLookup />} />
           <Route path="/account" element={<AccountPage />} />
+          <Route path="/loyalty" element={<LoyaltyPage />} />
           <Route path="/order/:orderId" element={<OrderStatusPage />} />
           <Route path="/returnPolicy" element={<ReturnPolicy />} />
           <Route path="/about" element={<AboutPage />} />

@@ -1,7 +1,19 @@
+import { createHash, randomBytes } from "node:crypto";
 import { getAdminDb } from "./_lib/firebaseAdmin.js";
 import { createCashfreeOrder, isCashfreeProduction } from "./_lib/cashfree.js";
 import { getDiscountForCart } from "./_lib/discounts.js";
 import { InvalidTokenError, cleanAddress, getUserFromRequest, upsertAddress } from "./_lib/auth.js";
+import {
+  POINTS_PER_REWARD,
+  getRedeemablePoints,
+  getLoyaltyDiscountRupees,
+  isValidPointsRedemption,
+} from "../shared/loyalty.js";
+import {
+  loyaltySummaryRefFor,
+  loyaltyTransactionRefFor,
+  refundCancelledOrderPoints,
+} from "./_lib/loyalty.js";
 
 const RESERVATION_MINUTES = 15;
 
@@ -41,7 +53,15 @@ export default async function handler(req, res) {
   }
 
   try {
-    const { items, contact, address, couponCode, paymentMethod = "PREPAID", saveAddress = false } = req.body || {};
+    const {
+      items,
+      contact,
+      address,
+      couponCode,
+      paymentMethod = "PREPAID",
+      saveAddress = false,
+      loyaltyPointsToRedeem = 0,
+    } = req.body || {};
 
     // Optional: a signed-in customer's order is linked to their account.
     // Guests (no token) can still check out.
@@ -60,6 +80,15 @@ export default async function handler(req, res) {
     const normalizedPaymentMethod = String(paymentMethod).trim().toUpperCase();
     if (!["PREPAID", "COD"].includes(normalizedPaymentMethod)) {
       return res.status(400).json({ error: "Unsupported payment method." });
+    }
+    const requestedLoyaltyPoints = Number(loyaltyPointsToRedeem);
+    if (
+      !isValidPointsRedemption(requestedLoyaltyPoints)
+    ) {
+      return res.status(400).json({ error: `Loyalty points must be redeemed in blocks of ${POINTS_PER_REWARD}.` });
+    }
+    if (requestedLoyaltyPoints > 0 && !user) {
+      return res.status(400).json({ error: "Sign in to redeem loyalty points." });
     }
 
     if (!Array.isArray(items) || items.length === 0) {
@@ -112,6 +141,10 @@ export default async function handler(req, res) {
 
     const orderRef = db.collection("orders").doc();
     const orderId = orderRef.id;
+    const guestCancelToken = user ? null : randomBytes(32).toString("base64url");
+    const guestCancelTokenRef = guestCancelToken
+      ? db.collection("orderCancellationTokens").doc(orderId)
+      : null;
     const reservationUntil = new Date(Date.now() + RESERVATION_MINUTES * 60 * 1000).toISOString();
 
     // Reserve stock and create order document atomically.
@@ -125,6 +158,7 @@ export default async function handler(req, res) {
       paymentAmountPaise,
       codAmountPaise,
       grandTotalPaise,
+      loyaltyDiscountPaise,
     } = await db.runTransaction(async (tx) => {
       let itemsAmountRupees = 0;
       const resolved = [];
@@ -203,6 +237,49 @@ export default async function handler(req, res) {
         discountAmount = Number(rule.discountAmount) || 0;
       }
 
+      const SHIPPING_RATE_RUPEES = Number(process.env.SHIPPING_RATE_RUPEES || 80);
+      const SHIPPING_FREE_THRESHOLD_RUPEES = Number(process.env.SHIPPING_FREE_THRESHOLD_RUPEES || 500);
+      const discountedItemsAmount = Math.max(0, itemsAmountRupees - discountAmount);
+      const shippingRupees = discountedItemsAmount >= SHIPPING_FREE_THRESHOLD_RUPEES ? 0 : SHIPPING_RATE_RUPEES;
+
+      // Check and reserve points before any transaction writes. Redemption
+      // is stored as a reservation until this order is paid or cancelled.
+      let loyaltyDiscountRupees = 0;
+      if (requestedLoyaltyPoints > 0) {
+        const summaryRef = loyaltySummaryRefFor(db, user.uid);
+        const redemptionRef = loyaltyTransactionRefFor(db, user.uid, orderId, "redeemed");
+        const [summarySnap, redemptionSnap] = await Promise.all([
+          tx.get(summaryRef),
+          tx.get(redemptionRef),
+        ]);
+        if (redemptionSnap.exists) throw new Error("Loyalty points are already reserved for this order.");
+
+        const balance = Math.max(0, Number(summarySnap.data()?.pointsBalance) || 0);
+        if (balance < requestedLoyaltyPoints) {
+          throw new Error("Your available loyalty points changed. Please refresh your cart.");
+        }
+        const maximumRedeemable = getRedeemablePoints(
+          balance,
+          Math.max(0, itemsAmountRupees - discountAmount) + shippingRupees
+        );
+        if (requestedLoyaltyPoints > maximumRedeemable) {
+          throw new Error("This order total is too low for the selected loyalty points.");
+        }
+        loyaltyDiscountRupees = getLoyaltyDiscountRupees(requestedLoyaltyPoints);
+        tx.set(redemptionRef, {
+          type: "redeemed",
+          points: requestedLoyaltyPoints,
+          orderId,
+          createdAt: new Date().toISOString(),
+        });
+        tx.set(summaryRef, {
+          pointsBalance: balance - requestedLoyaltyPoints,
+          lifetimeEarnedPoints: Number(summarySnap.data()?.lifetimeEarnedPoints) || 0,
+          lifetimeRedeemedPoints: (Number(summarySnap.data()?.lifetimeRedeemedPoints) || 0) + requestedLoyaltyPoints,
+          updatedAt: new Date().toISOString(),
+        }, { merge: true });
+      }
+
       // PASS 2: all writes. No further reads allowed.
       // Holds stock via reservedStock instead of decrementing stock directly,
       // so `stock` only drops on confirmed payment and an expiry/cancel just
@@ -210,11 +287,6 @@ export default async function handler(req, res) {
       for (const { variantRef, currentReserved, reserveQty } of stockUpdates.values()) {
         tx.update(variantRef, { reservedStock: currentReserved + reserveQty });
       }
-
-      const SHIPPING_RATE_RUPEES = Number(process.env.SHIPPING_RATE_RUPEES || 80);
-      const SHIPPING_FREE_THRESHOLD_RUPEES = Number(process.env.SHIPPING_FREE_THRESHOLD_RUPEES || 500);
-      const discountedItemsAmount = Math.max(0, itemsAmountRupees - discountAmount);
-      const shippingRupees = discountedItemsAmount >= SHIPPING_FREE_THRESHOLD_RUPEES ? 0 : SHIPPING_RATE_RUPEES;
 
       // Rounded rupee values — these are what get stored in Firestore.
       // `amount` is (and remains) the ORDER VALUE: items - discount + shipping.
@@ -225,13 +297,18 @@ export default async function handler(req, res) {
       const itemsAmountRupeesRounded = Math.round(itemsAmountRupees * 100) / 100;
       const discountAmountRounded = Math.round(discountAmount * 100) / 100;
       const shippingRupeesRounded = Math.round(shippingRupees * 100) / 100;
-      const totalRupeesRounded = Math.round((itemsAmountRupeesRounded - discountAmountRounded + shippingRupeesRounded) * 100) / 100;
+      const loyaltyDiscountRupeesRounded = Math.round(loyaltyDiscountRupees * 100) / 100;
+      const totalRupeesRounded = Math.max(
+        0,
+        Math.round((itemsAmountRupeesRounded - discountAmountRounded - loyaltyDiscountRupeesRounded + shippingRupeesRounded) * 100) / 100
+      );
 
       // Paise versions — only used for the API response, same as before.
       const itemsAmountPaiseLocal = Math.round(itemsAmountRupeesRounded * 100);
       const discountAmountPaiseLocal = Math.round(discountAmountRounded * 100);
       const shippingPaiseLocal = Math.round(shippingRupeesRounded * 100);
-      const totalPaiseLocal = itemsAmountPaiseLocal - discountAmountPaiseLocal + shippingPaiseLocal;
+      const loyaltyDiscountPaiseLocal = Math.round(loyaltyDiscountRupeesRounded * 100);
+      const totalPaiseLocal = Math.max(0, itemsAmountPaiseLocal - discountAmountPaiseLocal + shippingPaiseLocal - loyaltyDiscountPaiseLocal);
       const totalRupeesLocal = totalPaiseLocal / 100; // order value, same number as totalRupeesRounded
 
       // COD handling fee: a flat charge collected ONLINE upfront when COD is
@@ -274,6 +351,9 @@ export default async function handler(req, res) {
         amount: totalRupeesRounded,
         itemsAmount: itemsAmountRupeesRounded,
         discountAmount: discountAmountRounded,
+        loyaltyDiscountAmount: loyaltyDiscountRupeesRounded,
+        loyaltyPointsRedeemed: requestedLoyaltyPoints,
+        loyaltyPointsRefunded: false,
         shippingAmount: shippingRupeesRounded,
         couponCode: activeDiscount ? String(activeDiscount.code).toUpperCase() : null,
         paymentMethod: normalizedPaymentMethod,
@@ -295,6 +375,11 @@ export default async function handler(req, res) {
         replacementOnly: true,
         createdAt: new Date().toISOString(),
       });
+      if (guestCancelTokenRef) {
+        tx.set(guestCancelTokenRef, {
+          tokenHash: createHash("sha256").update(guestCancelToken).digest("hex"),
+        });
+      }
 
       return {
         resolvedItems: resolved,
@@ -305,6 +390,7 @@ export default async function handler(req, res) {
         paymentAmountPaise: Math.max(0, Math.round(paymentRupees * 100)),
         codAmountPaise: Math.max(0, Math.round(codDueRupees * 100)),
         grandTotalPaise: Math.max(0, Math.round(grandTotalRupeesRounded * 100)),
+        loyaltyDiscountPaise: loyaltyDiscountPaiseLocal,
       };
     });
 
@@ -350,6 +436,7 @@ export default async function handler(req, res) {
           }
           tx.update(orderRef, { status: "cancelled", cancelledAt: new Date().toISOString(), cancelledReason: "payment_order_creation_failed" });
         });
+        await refundCancelledOrderPoints(db, orderId);
       } catch (compErr) {
         console.error("Failed to compensate after payment order creation failure:", compErr);
       }
@@ -373,6 +460,7 @@ export default async function handler(req, res) {
 
     return res.status(200).json({
       orderId,
+      ...(guestCancelToken ? { cancellationToken: guestCancelToken } : {}),
       paymentSessionId: cashfreeOrder.payment_session_id,
       amount: paymentAmountPaise,
       paymentAmount: paymentAmountPaise,
@@ -380,6 +468,8 @@ export default async function handler(req, res) {
       itemsAmount: itemsAmountPaise,
       shippingAmount: shippingPaise,
       grandTotal: grandTotalPaise,
+      loyaltyPointsRedeemed: requestedLoyaltyPoints,
+      loyaltyDiscountAmount: loyaltyDiscountPaise / 100,
       currency: "INR",
       cashfreeMode: isCashfreeProduction() ? "production" : "sandbox",
       reservedUntil: reservationUntil,

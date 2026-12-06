@@ -8,6 +8,7 @@ import AddressForm, { AddressSummary, EMPTY_ADDRESS, validateAddress } from "./A
 import { ChevronRightIcon, LogOutIcon, PackageIcon, PinIcon, PlusIcon } from "./Icons";
 import { responsiveImg } from "../lib/images";
 import "../siteChrome.css";
+import { LoyaltyBalanceCard } from "./LoyaltyPage";
 
 const STATUS = {
   paid: { label: "Confirmed", tone: "info" },
@@ -85,6 +86,8 @@ export default function AccountPage() {
             <LogOutIcon size={18} /> Sign out
           </button>
         </div>
+
+        <LoyaltyBalanceCard />
 
         <div className="tabs" role="tablist">
           <button

@@ -11,6 +11,7 @@ import { CASHFREE_MODE, SHIPPING_RATE_RUPEES, SHIPPING_FREE_THRESHOLD_RUPEES } f
 import { loadCashfreeScript } from "../lib/loadCashfree";
 import "../cartCheckout.css";
 import useSeo from "../hooks/useSeo";
+import { getLoyaltyDiscountRupees } from "../../shared/loyalty.js";
 
 // Must match COD_HANDLING_FEE_RUPEES on the server (create-order.js / env
 // var). This is only used for display here — the actual amount charged is
@@ -28,16 +29,18 @@ function formatPrice(value) {
 
 export default function CheckoutPage() {
   useSeo({ title: "Checkout | CASEWALL", path: "/checkout", noindex: true });
-  const { items, subtotal, clearCart, couponCode, couponDiscount } = useCart();
+  const { items, subtotal, clearCart, couponCode, couponDiscount, loyaltyPointsToRedeem } = useCart();
   const { user, ready, authFetch } = useAuth();
   const navigate = useNavigate();
   const discountedSubtotal = Math.max(0, subtotal - (Number(couponDiscount) || 0));
   // Shipping uses site-wide configurable constants
   const shippingRupees = discountedSubtotal >= SHIPPING_FREE_THRESHOLD_RUPEES ? 0 : SHIPPING_RATE_RUPEES;
   const totalRupees = discountedSubtotal + shippingRupees;
-  // COD handling fee is a flat charge paid online now; the full order value
-  // (totalRupees) remains due on delivery — it is NOT subtracted from totalRupees.
-  const codGrandTotal = totalRupees + COD_HANDLING_FEE_RUPEES;
+  const loyaltyDiscountRupees = getLoyaltyDiscountRupees(loyaltyPointsToRedeem);
+  const totalAfterLoyalty = Math.max(0, totalRupees - loyaltyDiscountRupees);
+  // COD handling fee is paid online now; loyalty credit reduces the amount
+  // due on delivery, not the separate COD handling fee.
+  const codGrandTotal = totalAfterLoyalty + COD_HANDLING_FEE_RUPEES;
 
   const [email, setEmail] = useState("");
   const [savedAddresses, setSavedAddresses] = useState(null); // null = not loaded / guest
@@ -158,11 +161,12 @@ export default function CheckoutPage() {
             pincode: address.pincode.trim(),
           },
           paymentMethod,
+          loyaltyPointsToRedeem,
           saveAddress: Boolean(user && usingForm && saveNewAddress),
         },
       });
 
-      const { orderId, paymentSessionId, cashfreeMode } = createData;
+      const { orderId, cancellationToken, paymentSessionId, cashfreeMode } = createData;
 
       const Cashfree = await loadCashfreeScript();
       const cashfree = Cashfree({ mode: cashfreeMode || CASHFREE_MODE });
@@ -187,10 +191,9 @@ export default function CheckoutPage() {
         const verifyData = await verifyRes.json();
         if (verifyData.pending) {
           // Release the stock hold right away instead of after 15 minutes.
-          await fetch("/api/cancel-order", {
+          await authFetch("/api/cancel-order", {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ orderId }),
+            body: { orderId, cancellationToken },
           }).catch((err) => console.error("cancel-order failed:", err));
           setError("Payment failed or was cancelled. You can try again.");
           setLoading(false);
@@ -228,7 +231,7 @@ export default function CheckoutPage() {
         ? "Processing…"
         : paymentMethod === "COD"
         ? `Pay ${formatPrice(COD_HANDLING_FEE_RUPEES)} & place order`
-        : `Pay ${formatPrice(totalRupees)} securely`}
+        : `Pay ${formatPrice(totalAfterLoyalty)} securely`}
     </button>
   );
 
@@ -280,13 +283,13 @@ export default function CheckoutPage() {
                     <strong>Pay online</strong>
                     <small>UPI, debit/credit card, net banking</small>
                   </span>
-                  <span className="pay-option-amt">{formatPrice(totalRupees)}</span>
+                  <span className="pay-option-amt">{formatPrice(totalAfterLoyalty)}</span>
                 </label>
                 <label className={"pay-option" + (paymentMethod === "COD" ? " pay-option-active" : "")}>
                   <input type="radio" name="paymentMethod" value="COD" checked={paymentMethod === "COD"} onChange={() => setPaymentMethod("COD")} />
                   <span>
                     <strong>Cash on delivery</strong>
-                    <small>Pay {formatPrice(COD_HANDLING_FEE_RUPEES)} COD fee now, {formatPrice(totalRupees)} in cash on delivery</small>
+                    <small>Pay {formatPrice(COD_HANDLING_FEE_RUPEES)} COD fee now, {formatPrice(totalAfterLoyalty)} in cash on delivery</small>
                   </span>
                   <span className="pay-option-amt">+{formatPrice(COD_HANDLING_FEE_RUPEES)}</span>
                 </label>
@@ -390,13 +393,19 @@ export default function CheckoutPage() {
                 <span>−{formatPrice(couponDiscount)}</span>
               </div>
             )}
+            {loyaltyDiscountRupees > 0 && (
+              <div className="sum-line sum-good">
+                <span>CW Points ({loyaltyPointsToRedeem.toLocaleString("en-IN")})</span>
+                <span>−{formatPrice(loyaltyDiscountRupees)}</span>
+              </div>
+            )}
             <div className="sum-line">
               <span>Shipping</span>
               <span>{shippingRupees === 0 ? <span className="sum-good">Free</span> : formatPrice(shippingRupees)}</span>
             </div>
             <div className="sum-line sum-total">
               <span>Order total</span>
-              <span>{formatPrice(totalRupees)}</span>
+              <span>{formatPrice(totalAfterLoyalty)}</span>
             </div>
             {paymentMethod === "COD" && (
               <>
@@ -406,7 +415,7 @@ export default function CheckoutPage() {
                 </div>
                 <div className="sum-line">
                   <span>Cash due on delivery</span>
-                  <span>{formatPrice(totalRupees)}</span>
+                  <span>{formatPrice(totalAfterLoyalty)}</span>
                 </div>
                 <div className="sum-line sum-total">
                   <span>You'll pay in total</span>
@@ -433,7 +442,7 @@ export default function CheckoutPage() {
         <div className="co-paybar-row">
           <div className="co-paybar-total">
             <small>{paymentMethod === "COD" ? "Pay now" : "Total"}</small>
-            <strong>{formatPrice(paymentMethod === "COD" ? COD_HANDLING_FEE_RUPEES : totalRupees)}</strong>
+            <strong>{formatPrice(paymentMethod === "COD" ? COD_HANDLING_FEE_RUPEES : totalAfterLoyalty)}</strong>
           </div>
           {payButton}
         </div>

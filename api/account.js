@@ -11,6 +11,7 @@
 // direct access to users/* and no way to query orders.
 import { getAdminDb } from "./_lib/firebaseAdmin.js";
 import { InvalidTokenError, cleanAddress, getUserFromRequest, upsertAddress } from "./_lib/auth.js";
+import { getLoyaltyAccount } from "./_lib/loyalty.js";
 
 // Abandoned or failed checkouts aren't real orders — keep them out of history.
 const HIDDEN_STATUSES = new Set(["created", "reserved", "cancelled", "payment_failed"]);
@@ -79,6 +80,7 @@ export default async function handler(req, res) {
       const view = String(req.query?.view || "");
       if (view === "orders") return res.status(200).json({ orders: await listOrders(db, user) });
       if (view === "addresses") return res.status(200).json({ addresses: await listAddresses(db, user.uid) });
+      if (view === "loyalty") return res.status(200).json({ loyalty: await getLoyaltyAccount(db, user) });
       return res.status(400).json({ error: "Unknown view." });
     }
 
