@@ -281,9 +281,9 @@ export default function OrderStatusPage() {
             <p style={{ margin: "0 0 6px", fontWeight: 600 }}>Remember for delivery day:</p>
             <p style={{ margin: 0, fontSize: 13.5, color: "var(--slate)", lineHeight: 1.6 }}>
               Record an unedited unboxing video showing the package label. If the item arrives
-              damaged or wrong, send the video on WhatsApp within 24 hours for a free replacement.
-              Unused items can be returned or exchanged within 2 days of delivery (₹100 fee,
-              refunded as store credit). <a href="/returnPolicy">Read the full return policy</a>
+              damaged or wrong, send the  "unboxing" video on WhatsApp within 24 hours for a free replacement.
+              Unused items can be returned or exchanged within 2 days of delivery (₹100 fee is applicable ,and 
+              is non refundable and refund and exchange only accepted if item is unused and we verify that then issue refunds as store credit (*shipping and taxes are not refunded*)). <a href="/returnPolicy">Read the full return policy</a>
             </p>
             {trackingUrl ? (
               <p style={{ marginTop: 10 }}>
