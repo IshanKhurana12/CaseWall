@@ -111,6 +111,9 @@ export default function OrderStatusPage() {
   }
 
   const status = order.status || "created";
+  const loyaltyPointsRedeemed = Math.max(0, Number(order.loyaltyPointsRedeemed) || 0);
+  const loyaltyDiscountAmount = Math.max(0, Number(order.loyaltyDiscountAmount) || 0);
+  const discountAmount = Math.max(0, Number(order.discountAmount) || 0);
   const shiprocket = order.shiprocket || {};
   const waybill = shiprocket.waybill || shiprocket.trackingId || shiprocket.shipmentId || null;
   const trackingUrl = shiprocket.trackingUrl || (waybill ? `https://shiprocket.co/tracking/${waybill}` : null);
@@ -228,6 +231,20 @@ export default function OrderStatusPage() {
                 <div style={{ color: "var(--slate)" }}>Items</div>
                 <div>{formatPrice(order.itemsAmount ?? order.amount ?? 0)}</div>
               </div>
+              {discountAmount > 0 && (
+                <div style={{ display: "flex", justifyContent: "space-between", marginTop: 6 }}>
+                  <div style={{ color: "var(--slate)" }}>Discount</div>
+                  <div>−{formatPrice(discountAmount)}</div>
+                </div>
+              )}
+              {loyaltyPointsRedeemed > 0 && (
+                <div style={{ display: "flex", justifyContent: "space-between", marginTop: 6 }}>
+                  <div style={{ color: "var(--slate)" }}>
+                    CW Points redeemed ({loyaltyPointsRedeemed.toLocaleString("en-IN")})
+                  </div>
+                  <div>−{formatPrice(loyaltyDiscountAmount)}</div>
+                </div>
+              )}
               <div style={{ display: "flex", justifyContent: "space-between", marginTop: 6 }}>
                 <div style={{ color: "var(--slate)" }}>Shipping</div>
                 <div>{formatPrice(order.shippingAmount ?? order.shippingPaise ?? 0)}</div>
