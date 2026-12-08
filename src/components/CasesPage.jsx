@@ -213,7 +213,7 @@ export default function CasesPage() {
       left: 0,
       behavior: isMobile ? "auto" : "smooth",
     });
-  }, [page, activeModel, search, categoryFilter, selectedCategory, sortBy]);
+  }, [page, activeModel, categoryFilter, selectedCategory, sortBy]);
 
   const paginated = useMemo(() => {
     const start = (page - 1) * PAGE_SIZE;
