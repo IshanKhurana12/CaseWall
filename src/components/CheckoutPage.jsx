@@ -345,7 +345,7 @@ export default function CheckoutPage() {
                   <span className="co-step-num">3</span> Email for order updates
                 </h2>
                 <div className="field">
-                  <label htmlFor="co-email">We'll send your order confirmation and tracking here</label>
+                  <label htmlFor="co-email">We'll send your order confirmation and tracking here . please share the correct email or use google sign in.</label>
                   <input
                     id="co-email"
                     type="email"
