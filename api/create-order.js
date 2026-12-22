@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
+import { isValidEmail, isValidIndianMobile } from "../shared/contactValidation.js";
 import { getAdminDb } from "./_lib/firebaseAdmin.js";
 import { createCashfreeOrder, isCashfreeProduction } from "./_lib/cashfree.js";
 import { getDiscountForCart } from "./_lib/discounts.js";
@@ -97,10 +98,10 @@ export default async function handler(req, res) {
     if (items.length > 50) {
       return res.status(400).json({ error: "Too many items in one order." });
     }
-    if (!contact?.name || !contact?.phone || !/^\d{10}$/.test(String(contact.phone))) {
-      return res.status(400).json({ error: "Please provide a valid name and 10-digit phone number." });
+    if (!String(contact?.name || "").trim() || !isValidIndianMobile(contact?.phone)) {
+      return res.status(400).json({ error: "Please provide a valid name and 10-digit Indian mobile number starting with 6, 7, 8 or 9." });
     }
-    if (!contact?.email || !/^\S+@\S+\.\S+$/.test(String(contact.email))) {
+    if (!isValidEmail(contact?.email)) {
       return res.status(400).json({ error: "Please provide a valid email address." });
     }
     if (!address?.line1 || !address?.city || !address?.state || !/^\d{6}$/.test(String(address.pincode))) {
@@ -338,7 +339,7 @@ export default async function handler(req, res) {
         contact: {
           name: String(contact.name).slice(0, 120),
           phone: String(contact.phone),
-          email: String(contact.email).slice(0, 200),
+          email: String(contact.email).trim().toLowerCase().slice(0, 254),
         },
         address: {
           line1: String(address.line1).slice(0, 300),

@@ -1,4 +1,5 @@
 import "../siteChrome.css";
+import { isValidIndianMobile } from "../../shared/contactValidation.js";
 
 export const EMPTY_ADDRESS = {
   label: "Home",
@@ -14,7 +15,7 @@ export const EMPTY_ADDRESS = {
 // Mirrors cleanAddress() in api/_lib/auth.js. Returns an error message or "".
 export function validateAddress(a) {
   if (!a.name.trim()) return "Please enter the recipient's full name.";
-  if (!/^\d{10}$/.test(a.phone.trim())) return "Please enter a valid 10-digit phone number.";
+  if (!isValidIndianMobile(a.phone)) return "Please enter a valid 10-digit Indian mobile number starting with 6, 7, 8 or 9.";
   if (!a.line1.trim()) return "Please enter the house number and street.";
   if (!a.city.trim()) return "Please enter the city.";
   if (!a.state.trim()) return "Please enter the state.";
@@ -50,7 +51,8 @@ export default function AddressForm({ value, onChange, idPrefix = "addr", showLa
             onChange={set("phone")}
             inputMode="numeric"
             autoComplete="tel-national"
-            placeholder="10-digit mobile"
+            type="tel"
+            placeholder="10-digit Indian mobile"
           />
         </div>
       </div>

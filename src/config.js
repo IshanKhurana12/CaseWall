@@ -32,8 +32,8 @@ export const SHIPPING_FREE_THRESHOLD_RUPEES = Number.isFinite(_shipThreshold) &&
 export const CART_OFFER = {
   enabled: true,
   id: "diwali-2026",
-  icon: "🪔",
-  label: "Diwali offer",
+  icon: "✧˚ ༘⋆𝟐𝟎𝟐7✧˚ ༘ ⋆",
+  label: "New Year offer",
   title: "Free shipping on orders above {threshold}",
   showFreeShippingProgress: true,
 };

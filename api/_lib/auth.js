@@ -8,6 +8,7 @@
 // keys, audience = project id, issuer = securetoken.google.com/<project id>,
 // not expired, non-empty subject.
 import { createRemoteJWKSet, jwtVerify } from "jose";
+import { isValidIndianMobile } from "../../shared/contactValidation.js";
 
 const GOOGLE_KEYS = createRemoteJWKSet(
   new URL("https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com")
@@ -92,7 +93,7 @@ export function cleanAddress(raw = {}) {
     pincode: s(raw.pincode, 6),
   };
   if (!address.name) throw new Error("Please enter the recipient's name.");
-  if (!/^\d{10}$/.test(address.phone)) throw new Error("Please enter a valid 10-digit phone number.");
+  if (!isValidIndianMobile(address.phone)) throw new Error("Please enter a valid 10-digit Indian mobile number starting with 6, 7, 8 or 9.");
   if (!address.line1 || !address.city || !address.state) throw new Error("Please complete the address.");
   if (!/^\d{6}$/.test(address.pincode)) throw new Error("Please enter a valid 6-digit pincode.");
   return address;

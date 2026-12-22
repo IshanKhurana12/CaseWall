@@ -12,6 +12,7 @@ import { loadCashfreeScript } from "../lib/loadCashfree";
 import "../cartCheckout.css";
 import useSeo from "../hooks/useSeo";
 import { getLoyaltyDiscountRupees } from "../../shared/loyalty.js";
+import { isValidEmail, isValidIndianMobile } from "../../shared/contactValidation.js";
 
 // Must match COD_HANDLING_FEE_RUPEES on the server (create-order.js / env
 // var). This is only used for display here — the actual amount charged is
@@ -101,7 +102,7 @@ export default function CheckoutPage() {
   function validate() {
     const addressError = validateAddress(address);
     if (addressError) return addressError;
-    if (!orderEmail.trim() || !/^\S+@\S+\.\S+$/.test(orderEmail.trim())) return "Please enter a valid email address.";
+    if (!isValidEmail(orderEmail)) return "Please enter a valid email address, such as you@example.com.";
     return "";
   }
 
@@ -111,14 +112,14 @@ export default function CheckoutPage() {
     const checks = usingForm
       ? [
           ["co-name", !draft.name.trim()],
-          ["co-phone", !/^\d{10}$/.test(draft.phone.trim())],
+          ["co-phone", !isValidIndianMobile(draft.phone)],
           ["co-line1", !draft.line1.trim()],
           ["co-pincode", !/^\d{6}$/.test(draft.pincode.trim())],
           ["co-city", !draft.city.trim()],
           ["co-state", !draft.state.trim()],
         ]
       : [];
-    if (!signedInEmail) checks.push(["co-email", !email.trim() || !/^\S+@\S+\.\S+$/.test(email.trim())]);
+    if (!signedInEmail) checks.push(["co-email", !isValidEmail(email)]);
     const hit = checks.find(([, bad]) => bad);
     const el = hit && document.getElementById(hit[0]);
     if (el) {
@@ -348,6 +349,7 @@ export default function CheckoutPage() {
                   <input
                     id="co-email"
                     type="email"
+                    maxLength={254}
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     autoComplete="email"
